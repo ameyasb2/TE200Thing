@@ -7,6 +7,7 @@ import os
 import random
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
 PROFILE = Path.home() / ".replay-te200" / "profile.json"
-THEMES = ["Aero", "Classic", "Neon", "Pixel"]
+THEMES = ["Aero", "Classic", "Neon", "Pixel", "Techno Neko"]
 AUDIO = {".mp3", ".wav", ".m4a", ".ogg", ".flac"}
 VIDEO = {".mp4", ".webm", ".m4v"}
 DEMO = [
@@ -36,6 +37,8 @@ class Device:
         self.profile = profile
         self.settings = {"theme": "Aero", "repeat": "Off", "shuffle": False, "volume": 65}
         self.stats = {}
+        self.card_copy = None
+        self.retired_copies = []
         try:
             saved = json.loads(profile.read_text(encoding="utf8"))
             self.stats = saved["stats"]
@@ -53,7 +56,7 @@ class Device:
     def mount(self, card):
         entries = []
         if card == "demo":
-            entries = [(a,b,c,ASSETS/f,n) for a,b,c,f,n in DEMO]
+            entries = [(a,b,c,ASSETS/f,n,c) for a,b,c,f,n in DEMO]
         elif card is not None:
             card = Path(card).resolve()
             if not card.is_dir():
@@ -66,15 +69,39 @@ class Device:
                     continue
                 album = relative.parts[-2] if len(relative.parts) >= 2 else "Loose tracks"
                 artist = relative.parts[-3] if len(relative.parts) >= 3 else "Unknown artist"
-                entries.append((path.stem, artist, album, path, len(entries) % 3))
+                entries.append((path.stem, artist, album, path, len(entries) % 3,
+                                relative.parent.as_posix()))
+        card_copy = tempfile.TemporaryDirectory(prefix="replay-card-") if isinstance(card, Path) else None
         tracks, files = [], {}
-        for title, artist, album, path, cover in entries:
-            key = hashlib.sha256(str(path if card != "demo" else path.name).encode()).hexdigest()[:24]
-            files[key] = path
-            tracks.append(dict(id=key, title=title, artist=artist, album=album, cover=cover,
-                               kind="video" if path.suffix.lower() in VIDEO else "audio"))
+        try:
+            for title, artist, album, path, cover, folder in entries:
+                key = hashlib.sha256(str(path if card != "demo" else path.name).encode()).hexdigest()[:24]
+                local_path = path
+                if card_copy is not None:
+                    local_path = Path(card_copy.name) / (key + path.suffix.lower())
+                    shutil.copyfile(path, local_path)
+                files[key] = local_path
+                tracks.append(dict(id=key, title=title, artist=artist, album=album, cover=cover, folder=folder,
+                                   kind="video" if path.suffix.lower() in VIDEO else "audio"))
+        except OSError:
+            if card_copy is not None:
+                card_copy.cleanup()
+            raise
+        if self.card_copy is not None:
+            self.retired_copies.append(self.card_copy)
+        self.card_copy = card_copy
         self.card, self.tracks, self.files = card, tracks, files
         self.queue, self.current = [], None
+        self.clean_retired_copies()
+
+    def clean_retired_copies(self):
+        for copy in self.retired_copies[:]:
+            try:
+                copy.cleanup()
+            except PermissionError:
+                # Windows can keep a copy locked until its playback response closes.
+                continue
+            self.retired_copies.remove(copy)
 
     def start(self, ids, selected):
         if selected not in ids or any(key not in self.files for key in ids):
@@ -100,7 +127,7 @@ class Device:
     def snapshot(self):
         name = ("Demo card" if self.card == "demo" else self.card.name) if self.card else "No card"
         return dict(card=name, mounted=self.card is not None, demo=self.card == "demo", tracks=self.tracks, current=self.current,
-                    queue=self.queue, settings=self.settings, stats=self.stats)
+                    queue=self.queue, settings=self.settings, stats=self.stats, themes=THEMES)
 
     def command(self, req):
         op = req["op"]
@@ -113,13 +140,16 @@ class Device:
             if choice == "folder":
                 # Use a native picker in a separate process so Tk owns its main thread.
                 script = ("import tkinter as t; from tkinter import filedialog; "
-                          "r=t.Tk(); r.withdraw(); print(filedialog.askdirectory(title='Choose a music card folder')); r.destroy()")
-                picked = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+                          "r=t.Tk(); r.withdraw(); r.attributes('-topmost', True); "
+                          "print(filedialog.askdirectory(parent=r, title='Load media folder', mustexist=True)); r.destroy()")
+                picked = subprocess.run([sys.executable, "-X", "utf8", "-c", script],
+                                        capture_output=True, encoding="utf8")
                 if picked.returncode:
                     raise ValueError("Folder picker unavailable. Launch with --card and the folder path.")
-                if not picked.stdout.strip():
+                folder = picked.stdout.rstrip("\r\n")
+                if not folder:
                     return dict(self.snapshot(), cancelled=True)
-                self.mount(Path(picked.stdout.strip()))
+                self.mount(Path(folder))
             elif choice in ("demo", "eject", "rescan"):
                 self.mount({"demo":"demo", "eject":None, "rescan":self.card}[choice])
             else:
@@ -195,10 +225,14 @@ class Handler(BaseHTTPRequestHandler):
             path = self.server.device.files.get(route[6:])
         else:
             path = None
-        if not path or not path.is_file():
+        if not path:
             return self.send_error(404)
         try:
-            with path.open("rb") as file:
+            stream = path.open("rb")
+        except FileNotFoundError:
+            return self.send_error(404)
+        try:
+            with stream as file:
                 size = os.fstat(file.fileno()).st_size
                 start, end = 0, size-1
                 ranged = self.headers.get("Range")
@@ -215,6 +249,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type",mimetypes.guess_type(path.name)[0] or "application/octet-stream")
                 self.send_header("Accept-Ranges","bytes")
                 self.send_header("Referrer-Policy","no-referrer")
+                if route.startswith("media/") or route == "demo-film.webm":
+                    self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length",str(end-start+1))
                 if ranged:
                     self.send_header("Content-Range",f"bytes {start}-{end}/{size}")
@@ -228,6 +264,10 @@ class Handler(BaseHTTPRequestHandler):
                     remaining-=len(block)
         except (BrokenPipeError, ConnectionResetError):
             pass
+        finally:
+            if route.startswith("media/"):
+                with self.server.lock:
+                    self.server.device.clean_retired_copies()
 
 
 def main():

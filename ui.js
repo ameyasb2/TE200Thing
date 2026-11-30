@@ -2,14 +2,15 @@
 const $ = id => document.getElementById(id);
 const media = $("media");
 const menu = ["Music","Videos","Now Playing","Stats","Settings"];
-let state, view = {page:"Music",tab:"Songs"}, historyStack = [];
+let state, view = {page:"Music"}, historyStack = [];
 let chain = Promise.resolve(), lastTime = 0, pendingSeconds = 0, loadedId = null;
 let counted = false, noticeTimer, heldTimer, held = false;
 const esc = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const format = n => Number.isFinite(n) ? Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0") : "0:00";
 const track = id => state.tracks.find(t=>t.id===id);
 const active = () => track(state.current);
-const currentRows = () => state.tracks.filter(t=>t.kind===(view.page==="Videos"?"video":"audio") && (!view.group || t[view.by]===view.group));
+const currentRows = () => state.tracks.filter(t=>t.kind===(view.page==="Videos"?"video":"audio") && (!view.folder || t.folder===view.folder));
+const folderLabel = folder => folder==="."?state.card:folder;
 function notice(message){
   $("notice").textContent=message; $("notice").hidden=false;
   clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>$("notice").hidden=true,4200);
@@ -25,7 +26,7 @@ function go(next,save=true){
   if(save && JSON.stringify(next)!==JSON.stringify(view)) historyStack.push(view);
   view=next; render();
 }
-function back(){ if(historyStack.length) go(historyStack.pop(),false); else go({page:"Music",tab:"Songs"},false); }
+function back(){ if(historyStack.length) go(historyStack.pop(),false); else go({page:"Music"},false); }
 function attributeButton(text,action,value="",classes="choice",extra=""){
   return '<button class="'+classes+'" data-action="'+action+'" data-value="'+esc(value)+'" '+extra+'>'+esc(text)+'</button>';
 }
@@ -38,18 +39,19 @@ function row(t,label=t.title,sub=t.artist,action="track",value=t.id){
 }
 function page(title,body,kicker="RE:PLAY"){return '<div class="page"><div class="eyebrow">'+kicker+'</div><h2>'+esc(title)+'</h2>'+body+'</div>';}
 function library(){
-  const rows=currentRows(), videos=view.page==="Videos", tab=view.tab||"Songs";
+  const rows=currentRows(), videos=view.page==="Videos";
   if(!rows.length) return page(videos?"Videos":"Music library",'<p class="empty">'+(state.mounted?"No "+(videos?"video":"audio")+" files on this card.":"Insert a card to browse your library.")+'</p>'+attributeButton("Open SD card","page","SD card","action"));
-  const featured=rows.find(t=>t.id===state.current)||rows[0];
-  let list;
-  if(videos || view.group || tab==="Songs") list=rows.map(t=>row(t)).join("");
-  else {
-    const field=tab==="Albums"?"album":"artist", groups=new Map();
-    rows.forEach(t=>groups.set(t[field],(groups.get(t[field])||0)+1));
-    list=[...groups].map(([name,n])=>row(rows.find(t=>t[field]===name),name,n+" track"+(n===1?"":"s"),"group",name)).join("");
+  if(!videos && !view.folder && !view.allSongs){
+    const folders=new Map();
+    for(const track of rows) folders.set(track.folder,(folders.get(track.folder)||0)+1);
+    const folderButton=(name,count,action,value="") =>
+      '<button class="row folderRow" data-action="'+action+'" data-value="'+esc(value)+'"><span class="folderIcon" aria-hidden="true"></span><div><b>'+esc(name)+'</b><small>'+count+' '+(count===1?"song":"songs")+'</small></div><i>›</i></button>';
+    return page("Playlists",'<div class="folders">'+folderButton("All Songs",rows.length,"allSongs")+
+      [...folders].map(([folder,count])=>folderButton(folderLabel(folder),count,"folder",folder)).join("")+'</div>',"MUSIC");
   }
-  const tabs=videos||view.group?"":'<div class="tabs">'+["Songs","Albums","Artists"].map(s=>attributeButton(s,"tab",s,"tab "+(tab===s?"on":""))).join("")+'</div>';
-  return '<div class="split">'+art(featured,videos?"MOTION STUDY":"FROM YOUR CARD")+'<div class="list"><div class="eyebrow">'+(videos?"VIDEO":rows.length+" TRACK"+(rows.length===1?"":"S"))+'</div><h2>'+esc(view.group||(videos?"Video library":"Music library"))+'</h2>'+tabs+list+'</div></div>';
+  const featured=rows.find(t=>t.id===state.current)||rows[0];
+  const title=videos?"Video library":view.folder?folderLabel(view.folder):"All Songs";
+  return '<div class="split">'+art(featured,videos?"MOTION STUDY":"FROM YOUR CARD")+'<div class="list"><div class="eyebrow">'+(videos?"VIDEO":rows.length+" TRACK"+(rows.length===1?"":"S"))+'</div><h2>'+esc(title)+'</h2>'+rows.map(t=>row(t)).join("")+'</div></div>';
 }
 function now(){
   const t=active();
@@ -70,13 +72,13 @@ function choices(key,values){
   return '<div class="prefs"><strong>'+key[0].toUpperCase()+key.slice(1)+'</strong>'+values.map(v=>attributeButton(v,key,v,"choice "+(state.settings[key]===v?"on":""))).join("")+'</div>';
 }
 function settings(){
- return page("Player settings",choices("theme",["Aero","Classic","Neon","Pixel",...(state.settings.colors?["Custom"]:[])])+'<div class="actions">'+attributeButton("Export palette","export")+attributeButton("Import palette…","import")+'</div>'+choices("repeat",["Off","One","All"])+
+ return page("Player settings",choices("theme",[...state.themes,...(state.settings.colors?["Custom"]:[])])+'<div class="actions">'+attributeButton("Export palette","export")+attributeButton("Import palette…","import")+'</div>'+choices("repeat",["Off","One","All"])+
  '<div class="prefs"><strong>Shuffle</strong>'+attributeButton(state.settings.shuffle?"On":"Off","shuffle","","choice")+'</div><label class="prefs"><strong>Volume</strong><input id="volume" type="range" min="0" max="100" value="'+state.settings.volume+'"><output>'+state.settings.volume+'%</output></label>'+
  attributeButton("Manage SD card","page","SD card"));
 }
 function card(){
- return page(state.card,'<p>'+state.tracks.filter(t=>t.kind==="audio").length+' songs &nbsp;·&nbsp; '+state.tracks.filter(t=>t.kind==="video").length+' videos</p><p>Use a mounted SD card or a folder on this computer. The demo card includes four original tracks and a short film.</p><div class="actions">'+
- attributeButton("Choose folder…","mount","folder","action")+attributeButton("Insert demo card","mount","demo")+
+ return page(state.card,'<p>'+state.tracks.filter(t=>t.kind==="audio").length+' songs &nbsp;·&nbsp; '+state.tracks.filter(t=>t.kind==="video").length+' videos</p><p>Load a media folder to copy its songs and videos into the player. Eject clears the imported copies.</p><div class="actions">'+
+ attributeButton("Load folder…","mount","folder","action")+attributeButton("Insert demo card","mount","demo")+
  attributeButton("Rescan","mount","rescan","choice",state.mounted?"":"disabled")+attributeButton("Eject","mount","eject","choice",state.mounted?"":"disabled")+'</div>',"REMOVABLE STORAGE");
 }
 function placeVideo(){
@@ -101,6 +103,7 @@ function render(){
  syncTransport(); placeVideo();
 }
 function syncTransport(){
+ document.body.dataset.playing=String(Boolean(active())&&!media.paused);
  const t=active(); $("mini").textContent=t?(media.paused?"Ⅱ  ":"♫  ")+t.title:"Now Playing";
  $("play").textContent=media.paused?"▶":"Ⅱ"; $("play").setAttribute("aria-label",media.paused?"Play":"Pause");
  $("elapsed").textContent=format(t?media.currentTime:0);$("duration").textContent=format(t?media.duration:0);
@@ -135,7 +138,9 @@ async function advance(op){
 }
 async function toggle(){
  if(!state.current){
-  const rows=currentRows(); if(rows.length)await start(rows[0].id);else notice("Select a song or video first.");
+  const rows=currentRows();
+  if(view.page==="Music" && !view.folder && !view.allSongs)notice("Open a playlist or All Songs first.");
+  else if(rows.length)await start(rows[0].id);else notice("Select a song or video first.");
  }else if(media.paused){await media.play();}else{media.pause();await flush();}
  syncTransport();
 }
@@ -148,9 +153,9 @@ async function dispatch(action,value){
   const link=document.createElement("a");link.href=url;link.download="replay-"+state.settings.theme.toLowerCase()+".json";link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);return;
  }
- if(action==="page"){await flush();go({page:value,tab:"Songs"});}
- else if(action==="tab")go({page:"Music",tab:value});
- else if(action==="group")go({...view,group:value,by:view.tab==="Albums"?"album":"artist"});
+ if(action==="page"){await flush();go({page:value});}
+ else if(action==="allSongs")go({page:"Music",allSongs:true});
+ else if(action==="folder")go({page:"Music",folder:value});
  else if(action==="track")await start(value);
  else if(action==="mount"){
   await flush();const data=await api("mount",{choice:value});if(data.cancelled)return;

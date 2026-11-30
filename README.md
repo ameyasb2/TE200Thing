@@ -12,10 +12,10 @@ Extract the entire ZIP and open the folder containing `replay.py`. Use Python 3.
 
 ## A one-minute Idea Fair demo
 
-1. Open Music → Albums → Tidal Forms. Play **Glass Harbor**.
+1. Open Music → Tidal Forms. Play **Glass Harbor**. Open **All Songs** from Music to see the entire card.
 2. Press Esc to browse the album while the music continues. Open Now Playing and show the live progress bar and next song.
 3. Open Stats. The listening time and track starts come from this computer's playback.
-4. Switch from Aero to Neon in Settings while the song plays.
+4. Switch from Aero to **Techno Neko** in Settings while the song plays. Show the side menu and the cat display, then pause to see its meter stop.
 5. Open Videos and play **Tide Study**. Open the card name at the top to eject it, then insert the demo card again.
 
 ## System logic
@@ -23,12 +23,12 @@ Extract the entire ZIP and open the folder containing `replay.py`. Use Python 3.
 | Event | Navigation | Playback and storage |
 |---|---|---|
 | Select a card | Show its name and indexed file counts | Index supported files. Replace the queue and stop the previous media. |
-| Select an album or artist | List its tracks | Continue current playback. |
+| Select a folder playlist or All Songs | List the songs in that folder or across the card | Continue current playback. |
 | Select a track | Open Now Playing | Build a queue from the current list. Load the selected file. |
 | Back or long-press the center key | Restore the previous screen | Keep the current track and playback position. |
 | Pause, resume, seek | Keep the current screen | Operate on the same media element. |
 | File ends | Refresh Now Playing | Advance once, replay one item, or wrap the queue according to repeat mode. Stop after the final item with repeat off. |
-| Rescan or eject | Refresh card status | Clear the queue. A rescan indexes the mounted folder again. Eject releases the simulated card. Use the operating system to physically eject a drive. |
+| Rescan or eject | Refresh card status | Stop playback and clear the queue. Rescan refreshes the temporary copies from the source folder. Eject removes the temporary copies and clears the player library. Use the operating system to physically eject a drive. |
 | Music plays | Refresh local recap | Accumulate elapsed playback and count each track start once. Pause/resume is a single start. Video is excluded. |
 
 The Python `Device` class in `replay.py` owns the library, queue, settings and listening records. The browser in `ui.js` owns the menu stack, focused item and a single audio/video element. It sends events to the Python controller on this computer. That separation lets you browse, edit settings, or check stats while a song plays. On a future hardware version, GPIO inputs can produce the same selection and transport events.
@@ -37,11 +37,11 @@ The Python `Device` class in `replay.py` owns the library, queue, settings and l
 
 Click any menu or use Up/Down and Enter. Esc goes back. Space plays or pauses. Left/Right skip between tracks. Drag the progress bar to seek. The center hardware-style button toggles play on a tap and goes back on a hold.
 
-Aero, Classic, Neon, and Pixel are built in. In Settings, export a palette, edit its six hex colors, then import it to create a Custom theme. A palette JSON can be shared offline. Theme, volume, repeat, shuffle, and listening totals persist in `.replay-te200/profile.json` under your user home folder.
+Aero, Classic, Neon, Pixel, and Techno Neko are built in. Techno Neko adds a desktop side menu and a cat display that animates during playback. In Settings, export a palette, edit its six hex colors, then import it to create a Custom theme. A palette JSON can be shared offline. Theme, volume, repeat, shuffle, and listening totals persist in `.replay-te200/profile.json` under your user home folder.
 
 ## Use your own music or video
 
-Choose the card name at the top, then **Choose folder**. Select a mounted SD card or media folder. The app reads files in place. Organize them as `Artist/Album/Title.mp3` for album and artist browsing. Flat folders work too. Titles come from filenames. The player scans MP3, WAV, M4A, OGG, FLAC, MP4, M4V, and WebM. Playback of a particular codec depends on the browser. The sample film includes an alternate WebM encoding.
+Choose the card name at the top, then **Load folder…**. Select a mounted SD card or media folder. Re:play makes temporary local copies for playback and removes them when you eject the card. Your original files stay in place. In **Music**, each folder containing songs appears as a playlist, including the card folder itself if it contains songs. Nested folders are shown with their paths. **All Songs** includes every audio file on the card. Titles come from filenames. The player scans MP3, WAV, M4A, OGG, FLAC, MP4, M4V, and WebM. Playback of a particular codec depends on the browser. The sample film includes an alternate WebM encoding.
 
 The folder chooser uses Tk when available. You can also open a card directly:
 
