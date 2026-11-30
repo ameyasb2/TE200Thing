@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Re:play • Offline media player</title><link rel="stylesheet" href="ui.css"></head>
+<body><main class="device"><header class="engraved"><b>re<span>:</span>play</b><small>PORTABLE MEDIA SYSTEM</small><i aria-hidden="true"></i></header>
+<section class="lcd" aria-label="Player display"><div class="bar"><span><b class="led"></b> OFFLINE</span><button id="cardTag">Demo card</button><time></time></div>
+<nav aria-label="Main menu" id="nav"></nav><div id="content"></div>
+<div id="transport"><button id="mini" title="Open Now Playing">Now Playing</button><span id="elapsed">0:00</span><input type="range" id="seek" aria-label="Seek" min="0" max="1000" value="0"><span id="duration">0:00</span></div></section>
+<footer><div class="deck"><button id="back" aria-label="Back">↶</button><span>BACK</span></div><div class="transportKeys"><button id="prev" aria-label="Previous track">◀◀</button><button class="mainKey" id="play" aria-label="Play">▶</button><button id="next" aria-label="Next track">▶▶</button></div><div class="grille" aria-hidden="true"></div></footer></main>
+<aside>↑ ↓ Navigate <em>·</em> Enter Select <em>·</em> Esc Back <em>·</em> Space Play / pause</aside>
+<input type="file" id="paletteFile" accept=".json,application/json" hidden><div id="notice" role="status" hidden></div><div id="dock"><video id="media" playsinline preload="metadata"></video></div><script src="ui.js"></script></body></html>

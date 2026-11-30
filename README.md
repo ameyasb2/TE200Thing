@@ -1,0 +1,52 @@
+# Re:play
+
+An offline TE 200 prototype of a customizable SD-card music and video player. The bundled demo card contains four original synth instrumentals and a six-second animated glass seascape.
+
+## Run
+
+Extract the entire ZIP and open the folder containing `replay.py`. Use Python 3.9 or newer and a desktop browser. The simulator uses the Python standard library and bundled assets.
+
+- Windows — open a terminal in the folder and run `py replay.py`.
+- macOS, Linux, or Raspberry Pi OS Desktop — run `python3 replay.py`.
+- Leave the terminal open during the demo. The player opens in your default browser. If needed, paste the address printed in the terminal into a browser on the same computer. Press Ctrl+C in the terminal to shut it down.
+
+## A one-minute Idea Fair demo
+
+1. Open Music → Albums → Tidal Forms. Play **Glass Harbor**.
+2. Press Esc to browse the album while the music continues. Open Now Playing and show the live progress bar and next song.
+3. Open Stats. The listening time and track starts come from this computer's playback.
+4. Switch from Aero to Neon in Settings while the song plays.
+5. Open Videos and play **Tide Study**. Open the card name at the top to eject it, then insert the demo card again.
+
+## System logic
+
+| Event | Navigation | Playback and storage |
+|---|---|---|
+| Select a card | Show its name and indexed file counts | Index supported files. Replace the queue and stop the previous media. |
+| Select an album or artist | List its tracks | Continue current playback. |
+| Select a track | Open Now Playing | Build a queue from the current list. Load the selected file. |
+| Back or long-press the center key | Restore the previous screen | Keep the current track and playback position. |
+| Pause, resume, seek | Keep the current screen | Operate on the same media element. |
+| File ends | Refresh Now Playing | Advance once, replay one item, or wrap the queue according to repeat mode. Stop after the final item with repeat off. |
+| Rescan or eject | Refresh card status | Clear the queue. A rescan indexes the mounted folder again. Eject releases the simulated card. Use the operating system to physically eject a drive. |
+| Music plays | Refresh local recap | Accumulate elapsed playback and count each track start once. Pause/resume is a single start. Video is excluded. |
+
+The Python `Device` class in `replay.py` owns the library, queue, settings and listening records. The browser in `ui.js` owns the menu stack, focused item and a single audio/video element. It sends events to the Python controller on this computer. That separation lets you browse, edit settings, or check stats while a song plays. On a future hardware version, GPIO inputs can produce the same selection and transport events.
+
+## Controls and themes
+
+Click any menu or use Up/Down and Enter. Esc goes back. Space plays or pauses. Left/Right skip between tracks. Drag the progress bar to seek. The center hardware-style button toggles play on a tap and goes back on a hold.
+
+Aero, Classic, Neon, and Pixel are built in. In Settings, export a palette, edit its six hex colors, then import it to create a Custom theme. A palette JSON can be shared offline. Theme, volume, repeat, shuffle, and listening totals persist in `.replay-te200/profile.json` under your user home folder.
+
+## Use your own music or video
+
+Choose the card name at the top, then **Choose folder**. Select a mounted SD card or media folder. The app reads files in place. Organize them as `Artist/Album/Title.mp3` for album and artist browsing. Flat folders work too. Titles come from filenames. The player scans MP3, WAV, M4A, OGG, FLAC, MP4, M4V, and WebM. Playback of a particular codec depends on the browser. The sample film includes an alternate WebM encoding.
+
+The folder chooser uses Tk when available. You can also open a card directly:
+
+```sh
+python3 replay.py --card "/path/to/music"
+```
+
+All player assets, media access, settings, and stats stay on the computer. The application uses a local loopback connection and works with Wi-Fi turned off. The prototype simulates card insertion, screen and buttons. It runs as a desktop application and does not need a connected Pi or Arduino.
