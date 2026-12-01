@@ -1,6 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const media = $("media");
+const browserPlayer = document.body.dataset.backend === "desktop" ? null : new BrowserPlayer();
 const menu = ["Music","Videos","Now Playing","Stats","Settings"];
 let state, view = {page:"Music"}, historyStack = [];
 let chain = Promise.resolve(), lastTime = 0, pendingSeconds = 0, loadedId = null;
@@ -16,6 +17,10 @@ function notice(message){
   clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>$("notice").hidden=true,4200);
 }
 async function api(op,more={}){
+  if(browserPlayer){
+    state=await browserPlayer.command(op,more);
+    return state;
+  }
   const res=await fetch("api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op,...more})});
   if(!res.ok) throw Error("The player lost its local connection.");
   const data=await res.json(); if(data.error) throw Error(data.error);
@@ -23,6 +28,7 @@ async function api(op,more={}){
 }
 function enqueue(fn){chain=chain.then(fn).catch(e=>notice(e.message));return chain;}
 function go(next,save=true){
+  if(!state)return;
   if(save && JSON.stringify(next)!==JSON.stringify(view)) historyStack.push(view);
   view=next; render();
 }
@@ -31,11 +37,11 @@ function attributeButton(text,action,value="",classes="choice",extra=""){
   return '<button class="'+classes+'" data-action="'+action+'" data-value="'+esc(value)+'" '+extra+'>'+esc(text)+'</button>';
 }
 function art(t,caption,playable=true){
-  return '<div class="art"><img alt="" src="cover'+t.cover+'.jpg"><div class="artcopy"><span class="eyebrow">'+esc(caption)+'</span><h1>'+esc(t.title)+'</h1><p>'+esc(t.artist)+' &nbsp;·&nbsp; '+esc(t.album)+'</p>'+
+  return '<div class="art"><img alt="" src="assets/cover'+t.cover+'.jpg"><div class="artcopy"><span class="eyebrow">'+esc(caption)+'</span><h1>'+esc(t.title)+'</h1><p>'+esc(t.artist)+' &nbsp;·&nbsp; '+esc(t.album)+'</p>'+
     (playable?attributeButton(t.kind==="video"?"▶  Watch clip":"▶  Play track","track",t.id,"pill"):"")+'</div></div>';
 }
 function row(t,label=t.title,sub=t.artist,action="track",value=t.id){
-  return '<button class="row" data-action="'+action+'" data-value="'+esc(value)+'"><img alt="" src="cover'+t.cover+'.jpg"><div><b>'+esc(label)+'</b><small>'+esc(sub)+'</small></div><i>'+ (action==="track"&&t.id===state.current?"♪":"›")+'</i></button>';
+  return '<button class="row" data-action="'+action+'" data-value="'+esc(value)+'"><img alt="" src="assets/cover'+t.cover+'.jpg"><div><b>'+esc(label)+'</b><small>'+esc(sub)+'</small></div><i>'+ (action==="track"&&t.id===state.current?"♪":"›")+'</i></button>';
 }
 function page(title,body,kicker="RE:PLAY"){return '<div class="page"><div class="eyebrow">'+kicker+'</div><h2>'+esc(title)+'</h2>'+body+'</div>';}
 function library(){
@@ -77,7 +83,10 @@ function settings(){
  attributeButton("Manage SD card","page","SD card"));
 }
 function card(){
- return page(state.card,'<p>'+state.tracks.filter(t=>t.kind==="audio").length+' songs &nbsp;·&nbsp; '+state.tracks.filter(t=>t.kind==="video").length+' videos</p><p>Load a media folder to copy its songs and videos into the player. Eject clears the imported copies.</p><div class="actions">'+
+ const description=browserPlayer
+  ?"Play songs and videos from a folder on this device. Eject clears the card from the player."
+  :"Load a media folder to copy its songs and videos into the player. Eject clears the imported copies.";
+ return page(state.card,'<p>'+state.tracks.filter(t=>t.kind==="audio").length+' songs &nbsp;·&nbsp; '+state.tracks.filter(t=>t.kind==="video").length+' videos</p><p>'+description+'</p><div class="actions">'+
  attributeButton("Load folder…","mount","folder","action")+attributeButton("Insert demo card","mount","demo")+
  attributeButton("Rescan","mount","rescan","choice",state.mounted?"":"disabled")+attributeButton("Eject","mount","eject","choice",state.mounted?"":"disabled")+'</div>',"REMOVABLE STORAGE");
 }
@@ -116,8 +125,9 @@ async function flush(){
  if(loadedId && seconds>0)await api("listen",{id:loadedId,seconds});
 }
 function mediaSource(){
- const demoFilm=state.demo && active()?.kind==="video";
- if(demoFilm && !media.canPlayType('video/mp4; codecs="avc1.42E01E"'))return "demo-film.webm";
+ const useWebm=state.demo && active()?.kind==="video" && !media.canPlayType('video/mp4; codecs="avc1.42E01E"');
+ if(browserPlayer)return browserPlayer.mediaSource(useWebm);
+ if(useWebm)return "demo-film.webm";
  return "media/"+state.current;
 }
 async function loadTrack(){
@@ -125,7 +135,7 @@ async function loadTrack(){
  if(loadedId){
    media.src=mediaSource(); media.volume=state.settings.volume/100;
    try{await media.play();}catch(err){notice(err.name==="NotAllowedError"?"Press Play to begin.":"Playback unavailable. Try another file or browser.");}
- }else{media.pause();media.removeAttribute("src");media.load();}
+ }else{media.pause();media.removeAttribute("src");media.load();browserPlayer?.releaseMedia();}
  render();
 }
 async function start(id){
@@ -133,10 +143,11 @@ async function start(id){
  await flush(); await api("start",{ids,id}); go({page:"Now Playing"});await loadTrack();
 }
 async function advance(op){
- if(!state.current)return;
+ if(!state?.current)return;
  await flush();await api(op);await loadTrack();
 }
 async function toggle(){
+ if(!state)return;
  if(!state.current){
   const rows=currentRows();
   if(view.page==="Music" && !view.folder && !view.allSongs)notice("Open a playlist or All Songs first.");
@@ -144,7 +155,7 @@ async function toggle(){
  }else if(media.paused){await media.play();}else{media.pause();await flush();}
  syncTransport();
 }
-async function dispatch(action,value){
+async function dispatch(action,value,files){
  if(action==="import"){$("paletteFile").value="";$("paletteFile").click();return;}
  if(action==="export"){
   const colors={},style=getComputedStyle(document.body);
@@ -158,14 +169,27 @@ async function dispatch(action,value){
  else if(action==="folder")go({page:"Music",folder:value});
  else if(action==="track")await start(value);
  else if(action==="mount"){
-  await flush();const data=await api("mount",{choice:value});if(data.cancelled)return;
+  await flush();const data=await api("mount",{choice:value,files});if(data.cancelled)return;
   await loadTrack();historyStack=[];go({page:"SD card"},false);notice(value==="eject"?"Card ejected":state.card+" · "+state.tracks.length+" files indexed");
  }else{
   const adjusted=action==="shuffle"?!state.settings.shuffle:value;
   await api("setting",{key:action,value:adjusted});render();
  }
 }
-document.addEventListener("click",e=>{const b=e.target.closest("[data-action]");if(b)enqueue(()=>dispatch(b.dataset.action,b.dataset.value));});
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-action]");
+ if(!b)return;
+ const {action,value}=b.dataset;
+ if(browserPlayer && action==="mount" && (value==="folder" || (value==="rescan" && !state.demo))){
+   $("cardFolder").value="";
+   $("cardFolder").click();
+ }else enqueue(()=>dispatch(action,value));
+});
+$("cardFolder").onchange=e=>{
+ const files=[...e.target.files];
+ e.target.value="";
+ if(files.length)enqueue(()=>dispatch("mount","folder",files));
+};
 $("mini").onclick=()=>go({page:"Now Playing"});$("cardTag").onclick=()=>go({page:"SD card"});
 $("back").onclick=back;$("prev").onclick=()=>enqueue(()=>advance("previous"));$("next").onclick=()=>enqueue(()=>advance("next"));
 $("play").onpointerdown=()=>{held=false;heldTimer=setTimeout(()=>{held=true;back();},600);};

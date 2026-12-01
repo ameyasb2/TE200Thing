@@ -2,6 +2,12 @@
 
 An offline TE 200 prototype of a customizable SD-card music and video player. The bundled demo card contains four original synth instrumentals and a six-second animated glass seascape.
 
+## GitHub Pages
+
+After pushing these files, open the repository’s **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, then select **main** and **/(root)** and save. GitHub shows the site link once deployment finishes. No build command or Python server is required.
+
+The hosted player reads selected media directly in the browser and keeps themes and listening stats in browser storage. Eject releases the selected files and clears the queue. Rescan opens the folder picker again so you can select the latest contents. Reloading starts with the demo card.
+
 ## Run
 
 Extract the entire ZIP and open the folder containing `replay.py`. Use Python 3.9 or newer and a desktop browser. The simulator uses the Python standard library and bundled assets.

@@ -23,13 +23,7 @@ PROFILE = Path.home() / ".replay-te200" / "profile.json"
 THEMES = ["Aero", "Classic", "Neon", "Pixel", "Techno Neko"]
 AUDIO = {".mp3", ".wav", ".m4a", ".ogg", ".flac"}
 VIDEO = {".mp4", ".webm", ".m4v"}
-DEMO = [
-    ("Glass Harbor", "Mira Vale", "Tidal Forms", "track0.mp3", 0),
-    ("Surface Tension", "Mira Vale", "Tidal Forms", "track1.mp3", 0),
-    ("Violet Hour", "Soft Index", "Afterimage", "track2.mp3", 1),
-    ("Morning Current", "Estuary", "Freshwater", "track3.mp3", 2),
-    ("Tide Study", "Re:play Studio", "Motion Studies", "tide.mp4", 0),
-]
+DEMO = json.loads((ASSETS / "demo.json").read_text(encoding="utf8"))
 
 
 class Device:
@@ -214,13 +208,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = self.route()
-        pages = {"":"index.html","ui.css":"ui.css","ui.js":"ui.js"}
+        if route == "":
+            data = (ROOT / "index.html").read_bytes().replace(
+                b'<body>', b'<body data-backend="desktop">', 1)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        pages = {"ui.css":"ui.css","ui.js":"ui.js","browser-player.js":"browser-player.js"}
         if route in pages:
             path = ROOT / pages[route]
         elif route == "demo-film.webm" and self.server.device.card == "demo":
             path = ASSETS / "tide.webm"
-        elif route in {f"cover{i}.jpg" for i in range(3)}:
-            path = ASSETS / route
+        elif route in {f"assets/cover{i}.jpg" for i in range(3)}:
+            path = ROOT / route
         elif route and route.startswith("media/"):
             path = self.server.device.files.get(route[6:])
         else:
