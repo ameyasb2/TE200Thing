@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="280 110 1690 510" role="img" aria-label="Re:Play">
+  <defs>
+    <linearGradient id="orbit" x2="1" y2=".2" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ad78f1"/><stop offset=".22" stop-color="#6542c3"/>
+      <stop offset=".7" stop-color="#9558df"/><stop offset="1" stop-color="#dbc5ff"/>
+    </linearGradient>
+    <linearGradient id="play" x1=".15" y1="1" x2=".8" y2="0">
+      <stop stop-color="#6240c9"/><stop offset="1" stop-color="#c079eb"/>
+    </linearGradient>
+    <linearGradient id="ink" x2=".16" y2="1">
+      <stop stop-color="#30204e"/><stop offset="1" stop-color="#251541"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#orbit)" d="M792 258C1131 139 1635 72 1774 181c-42 12-48 35-22 78-40-124-362-143-960-1ZM1899 226c89 46 93 157-117 227 144-78 181-164 117-227ZM490 428c-171 185 421 179 1039 46-502 158-1270 211-1111 15 17-21 43-42 72-61Z"/>
+  <path fill="url(#play)" d="M1829 117c17 66 20 71 86 88-66 17-69 22-86 84-16-62-21-67-84-84 63-17 68-22 84-88ZM338 300q11-31 42-19l104 63q31 20 7 48-4 4-14 9l-151 71q-31 12-38-17-1-7 3-18Z"/>
+  <g fill="url(#ink)">
+    <path fill-rule="evenodd" d="M508 455l56-149q10-26 36-26h127q59 0 40 52l-8 22q-14 40-68 55l29 47q8 14-8 14h-54q-12 0-18-10l-28-49h-17l-20 49q-4 10-16 10h-43q-14 0-8-15Zm102-86h57q22 0 29-19l3-8q7-16-14-16h-57Z"/>
+    <path d="M744 437l47-123q13-34 47-34h129q14 0 9 12l-10 25q-4 9-15 9H849l-10 26h92q13 0 8 12l-10 24q-4 10-15 10h-92l-10 25h105q15 0 10 12l-10 25q-4 10-16 10H774q-41 0-30-33Z"/>
+    <path d="M993 319q5-13 17-13h27q13 0 10 12l-8 23q-4 12-16 12h-31q-14 0-10-12Zm-32 82q5-13 17-13h28q14 0 10 12l-9 25q-4 12-16 12h-30q-14 0-10-12Z"/>
+    <path fill-rule="evenodd" d="M1019 455l60-150q10-25 35-25h105q59 0 39 53l-14 36q-18 49-73 49h-71l-17 42q-4 10-16 10h-41q-14 0-7-15Zm96-81h51q20 0 28-20l5-13q6-15-11-15h-54Z"/>
+    <path d="M1231 437l53-139q7-18 26-18h32q16 0 10 15l-44 112q-5 13 12 13h67q15 0 10 12l-10 27q-4 11-17 11h-105q-47 0-34-33Z"/>
+    <path fill-rule="evenodd" d="M1397 456l87-148q16-28 50-28h82q23 0 21 23l-7 155q0 12-13 12h-44q-14 0-13-13l1-35h-78l-21 37q-7 11-20 11h-39q-15 0-6-14Zm111-81h56l2-39q1-10-9-10h-15q-7 0-11 8Z"/>
+    <path d="M1652 293q-7-13 9-13h42q11 0 15 10l23 61 58-56q8-8 21-8h39q16 0 4 12l-97 99-23 61q-4 11-17 11h-40q-14 0-9-13l19-53Z"/>
+  </g>
+</svg>

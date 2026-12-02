@@ -208,8 +208,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = self.route()
-        if route == "":
-            data = (ROOT / "index.html").read_bytes().replace(
+        if route == "demo.html":
+            data = (ROOT / "demo.html").read_bytes().replace(
                 b'<body>', b'<body data-backend="desktop">', 1)
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -217,12 +217,14 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
-        pages = {"ui.css":"ui.css","ui.js":"ui.js","browser-player.js":"browser-player.js"}
+        pages = {"":"index.html","index.html":"index.html","tour.md":"tour.md",
+                 "explore.css":"explore.css","explore.js":"explore.js","hardware-model.js":"hardware-model.js",
+                 "ui.css":"ui.css","ui.js":"ui.js","browser-player.js":"browser-player.js"}
         if route in pages:
             path = ROOT / pages[route]
         elif route == "demo-film.webm" and self.server.device.card == "demo":
             path = ASSETS / "tide.webm"
-        elif route in {f"assets/cover{i}.jpg" for i in range(3)}:
+        elif route == "assets/replay-logo.svg" or route in {f"assets/cover{i}.jpg" for i in range(3)}:
             path = ROOT / route
         elif route and route.startswith("media/"):
             path = self.server.device.files.get(route[6:])

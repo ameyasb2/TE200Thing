@@ -2,6 +2,10 @@
 
 An offline TE 200 prototype of a customizable SD-card music and video player. The bundled demo card contains four original synth instrumentals and a six-second animated glass seascape.
 
+## Hardware tour
+
+The home page opens with a WebGL concept model that includes an ESP32-style board. Scroll to separate the six modules, drag the model to rotate it, use the part buttons to jump to a callout, or select **Launch demo** to open the working player. Edit [tour.md](tour.md) to change the callout titles and paragraphs. Keep the module IDs before each `|` so the copy stays attached to the right parts.
+
 ## GitHub Pages
 
 After pushing these files, open the repository’s **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, then select **main** and **/(root)** and save. GitHub shows the site link once deployment finishes. No build command or Python server is required.
@@ -14,7 +18,7 @@ Extract the entire ZIP and open the folder containing `replay.py`. Use Python 3.
 
 - Windows — open a terminal in the folder and run `py replay.py`.
 - macOS, Linux, or Raspberry Pi OS Desktop — run `python3 replay.py`.
-- Leave the terminal open during the demo. The player opens in your default browser. If needed, paste the address printed in the terminal into a browser on the same computer. Press Ctrl+C in the terminal to shut it down.
+- Leave the terminal open during the demo. The hardware tour opens in your default browser. Choose **Launch demo** to open the player. If needed, paste the address printed in the terminal into a browser on the same computer. Press Ctrl+C in the terminal to shut it down.
 
 ## A one-minute Idea Fair demo
 
