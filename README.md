@@ -1,4 +1,4 @@
-# Re:play
+# Re:play (TE 200 project demo)
 
 An offline TE 200 prototype of a customizable SD-card music and video player. The bundled demo card contains four original synth instrumentals and a six-second animated glass seascape.
 
